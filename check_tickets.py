@@ -8,6 +8,12 @@ TARGET_URL = "https://ctsv.hust.edu.vn/dat-ve"
 TELEGRAM_TOKEN = os.environ["TELEGRAM_TOKEN"]
 CHAT_ID = os.environ["CHAT_ID"]
 DATA_FILE = "hust_seen_tickets.json"
+AUTH_FILE = "auth.json"
+
+# Ghi dữ liệu phiên đăng nhập từ GitHub Secret ra file tạm
+if "HUST_AUTH_JSON" in os.environ and os.environ["HUST_AUTH_JSON"].strip():
+    with open(AUTH_FILE, "w", encoding="utf-8") as f:
+        f.write(os.environ["HUST_AUTH_JSON"])
 
 def send_telegram(message):
     url = f"https://api.telegram.org/bot{TELEGRAM_TOKEN}/sendMessage"
@@ -35,15 +41,28 @@ def save_seen(seen_set):
 def check_hust_tickets(playwright):
     events = []
     browser = playwright.chromium.launch(headless=True)
-    context = browser.new_context(
-        user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
-    )
+    
+    # Nạp phiên đăng nhập Office 365 nếu có
+    context_args = {
+        "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+    }
+    if os.path.exists(AUTH_FILE):
+        context_args["storage_state"] = AUTH_FILE
+
+    context = browser.new_context(**context_args)
     page = context.new_page()
+    
     try:
         page.goto(TARGET_URL, wait_until="networkidle", timeout=30000)
-        page.wait_for_timeout(2500)
-        rows = page.locator("table tbody tr").all()
+        page.wait_for_timeout(3000)
         
+        # Kiểm tra xem phiên đăng nhập còn sống hay bị văng ra màn hình yêu cầu login
+        page_text = page.locator("body").inner_text()
+        if "Cần đăng nhập Office 365" in page_text or "Đăng nhập Office 365" in page_text:
+            print("[CẢNH BÁO] Phiên đăng nhập Office 365 đã hết hạn!")
+            return "EXPIRED"
+
+        rows = page.locator("table tbody tr").all()
         for row in rows:
             text = row.inner_text().strip()
             if not text or "Hiện chưa có sự kiện nào" in text:
@@ -78,13 +97,19 @@ if __name__ == "__main__":
     start_time = time.time()
     seen_events = load_seen()
     has_new = False
+    notified_expired = False
 
     with sync_playwright() as playwright:
-        # Chạy lặp lại trong 4.5 phút (270 giây), mỗi lần cách nhau 30 giây
         while time.time() - start_time < 270:
-            current_events = check_hust_tickets(playwright)
+            result = check_hust_tickets(playwright)
 
-            for ev in current_events:
+            if result == "EXPIRED":
+                if not notified_expired:
+                    send_telegram("⚠️ <b>Phiên đăng nhập Office 365 trên Bot săn vé đã hết hạn!</b>\nHãy chạy lại file <code>save_login.py</code> trên máy tính và cập nhật lại <code>HUST_AUTH_JSON</code> trên GitHub Secrets.")
+                    notified_expired = True
+                break
+
+            for ev in result:
                 if ev["id"] not in seen_events:
                     msg = (
                         f"🚨 <b>CỔNG ĐẶT VÉ HUST CÓ SỰ KIỆN MỚI!</b>\n\n"
@@ -97,7 +122,6 @@ if __name__ == "__main__":
                     seen_events.add(ev["id"])
                     has_new = True
 
-            # Chỉ nghỉ 30s nếu vẫn còn thời gian trong phiên chạy
             if time.time() - start_time < 240:
                 time.sleep(30)
             else:
