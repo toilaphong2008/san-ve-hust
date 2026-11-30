@@ -72,6 +72,7 @@ def check_hust_tickets():
     return events
 
 if __name__ == "__main__":
+    send_telegram("✅ Test hệ thống săn vé HUST thành công!")
     seen_events = load_seen()
     current_events = check_hust_tickets()
     has_new = False
