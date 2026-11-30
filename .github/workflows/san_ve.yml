@@ -1,0 +1,39 @@
+name: San Ve HUST 24/7
+
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Tải mã nguồn
+        uses: actions/checkout@v4
+
+      - name: Cài đặt Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Cài thư viện và Playwright
+        run: |
+          pip install playwright requests
+          playwright install chromium
+
+      - name: Chạy kiểm tra vé HUST
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          CHAT_ID: ${{ secrets.CHAT_ID }}
+        run: python check_tickets.py
+
+      - name: Lưu lịch sử vé đã báo
+        run: |
+          git config --local user.email "action@github.com"
+          git config --local user.name "GitHub Action"
+          git add hust_seen_tickets.json
+          git diff --quiet && git diff --staged --quiet || (git commit -m "Update seen tickets" && git push)
