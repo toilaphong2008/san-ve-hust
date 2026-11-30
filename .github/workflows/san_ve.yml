@@ -29,6 +29,7 @@ jobs:
         env:
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
           CHAT_ID: ${{ secrets.CHAT_ID }}
+          HUST_AUTH_JSON: ${{ secrets.HUST_AUTH_JSON }}
         run: python check_tickets.py
 
       - name: Lưu lịch sử vé đã báo
