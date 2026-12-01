@@ -94,13 +94,11 @@ def check_hust_tickets(playwright):
         page_text = page.locator("body").inner_text()
         
         # Kiểm tra xem đã vào được trang bên trong chưa
-        if "Cần đăng nhập Office 365" in page_text or "Đăng nhập tài khoản" in page_text:
-            print("[CẢNH BÁO] Phiên đăng nhập Office 365 đã hết hạn hoặc chưa lưu đủ token!")
+        if page_text.strip().startswith("Đăng nhập") or "Cần đăng nhập Office 365" in page_text:
+            print("[CẢNH BÁO] Phiên đăng nhập Office 365 đã hết hạn!")
             return "EXPIRED"
 
         page_text = page.locator("body").inner_text()
-        print(f"[DEBUG TEXT] {page_text[:250].replace(chr(10), ' | ')}")
-        events = parse_events_from_text(page_text)
         print(f"[DEBUG] Đã bóc tách được {len(events)} sự kiện.")
         return events
 
