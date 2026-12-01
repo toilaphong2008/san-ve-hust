@@ -6,6 +6,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: san-ve-hust-lock
+  cancel-in-progress: false
+
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -27,7 +31,8 @@ jobs:
         env:
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
           CHAT_ID: ${{ secrets.CHAT_ID }}
-          HUST_AUTH_JSON: ${{ secrets.HUST_AUTH_JSON }}
+          HUST_EMAIL: ${{ secrets.HUST_EMAIL }}
+          HUST_PASSWORD: ${{ secrets.HUST_PASSWORD }}
         run: python check_tickets.py
 
       - name: Lưu lịch sử vé đã báo
@@ -35,4 +40,8 @@ jobs:
           git config --local user.email "action@github.com"
           git config --local user.name "GitHub Action"
           git add hust_seen_tickets.json
-          git diff --quiet && git diff --staged --quiet || (git commit -m "Update seen tickets" && git push)
+          if ! git diff --staged --quiet; then
+            git commit -m "Update seen tickets"
+            git pull --rebase origin main
+            git push
+          fi
