@@ -98,6 +98,8 @@ def check_hust_tickets(playwright):
             print("[CẢNH BÁO] Phiên đăng nhập Office 365 đã hết hạn hoặc chưa lưu đủ token!")
             return "EXPIRED"
 
+        page_text = page.locator("body").inner_text()
+        print(f"[DEBUG TEXT] {page_text[:250].replace(chr(10), ' | ')}")
         events = parse_events_from_text(page_text)
         print(f"[DEBUG] Đã bóc tách được {len(events)} sự kiện.")
         return events
