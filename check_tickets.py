@@ -42,7 +42,6 @@ def parse_events_from_text(page_text):
     events = []
     lines = [line.strip() for line in page_text.split("\n") if line.strip()]
     
-    # Tìm các dòng có định dạng thời gian sự kiện của HUST (VD: 09:00 03/12/2026 - 11:30)
     time_pattern = re.compile(r"^\d{2}:\d{2}\s+\d{2}/\d{2}/\d{4}")
     
     for i, line in enumerate(lines):
@@ -51,7 +50,6 @@ def parse_events_from_text(page_text):
             place_str = lines[i + 1] if i + 1 < len(lines) else ""
             slots_str = lines[i + 2] if i + 2 < len(lines) else "Đang mở"
             
-            # Truy ngược lên trên 1-3 dòng để lấy tên sự kiện (bỏ qua nhãn trạng thái & số thứ tự)
             event_name = "Sự kiện mới HUST"
             for back in range(1, 5):
                 if i - back >= 0:
@@ -84,7 +82,6 @@ def check_hust_tickets(playwright):
         page.goto(TARGET_URL, wait_until="networkidle", timeout=30000)
         page.wait_for_timeout(3000)
         
-        # Nếu hiện nút Đăng nhập Office 365, thử bấm 1 lần để kích hoạt SSO từ cookie có sẵn
         login_btn = page.locator("button:has-text('Đăng nhập Office 365')")
         if login_btn.is_visible():
             print("[INFO] Đang thử kích hoạt lại phiên SSO Office 365...")
@@ -93,12 +90,11 @@ def check_hust_tickets(playwright):
 
         page_text = page.locator("body").inner_text()
         
-        # Kiểm tra xem đã vào được trang bên trong chưa
-        if page_text.strip().startswith("Đăng nhập") or "Cần đăng nhập Office 365" in page_text:
+        if page_text.strip().startswith("Đăng nhập") or "Cần đăng nhập Office 365" in page_text or "Đăng nhập tài khoản" in page_text:
             print("[CẢNH BÁO] Phiên đăng nhập Office 365 đã hết hạn!")
             return "EXPIRED"
 
-        page_text = page.locator("body").inner_text()
+        events = parse_events_from_text(page_text)
         print(f"[DEBUG] Đã bóc tách được {len(events)} sự kiện.")
         return events
 
