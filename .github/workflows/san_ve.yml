@@ -1,8 +1,6 @@
 name: San Ve HUST 24/7
 
 on:
-  schedule:
-    - cron: '*/5 * * * *'
   workflow_dispatch:
 
 permissions:
@@ -13,10 +11,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Tải mã nguồn
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Cài đặt Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           python-version: '3.11'
 
