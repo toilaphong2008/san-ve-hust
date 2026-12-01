@@ -78,10 +78,16 @@ def auto_login_adfs(page):
         return False
 
     try:
-        login_btn = page.locator("button:has-text('Đăng nhập Office 365'), button:has-text('Đăng nhập')").first
-        if login_btn.is_visible():
-            print("[INFO] Đang mở trang đăng nhập ADFS HUST...")
-            login_btn.click()
+        dialog_btn = page.locator(".el-dialog button:has-text('Đăng nhập'), .el-dialog__wrapper button:has-text('Đăng nhập')").first
+        header_btn = page.locator("button:has-text('Đăng nhập Office 365'), button:has-text('Đăng nhập')").first
+
+        if dialog_btn.is_visible():
+            print("[INFO] Đang bấm nút đăng nhập trong popup...")
+            dialog_btn.click()
+            page.wait_for_timeout(3000)
+        elif header_btn.is_visible():
+            print("[INFO] Đang bấm nút đăng nhập trên thanh menu...")
+            header_btn.click(force=True)
             page.wait_for_timeout(3000)
 
         email_input = page.locator("input#userNameInput, input[placeholder*='someone@example.com']").first
