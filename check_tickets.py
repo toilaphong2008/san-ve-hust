@@ -59,6 +59,10 @@ def check_hust_tickets(playwright):
             return "EXPIRED"
 
         rows = page.locator("table tbody tr").all()
+        rows = page.locator("table tbody tr").all()
+        print(f"[DEBUG] Số dòng tìm thấy trong bảng: {len(rows)}")
+        if len(rows) == 0:
+            print(f"[DEBUG] Nội dung trang web: {page_text[:300]}")
         for row in rows:
             cols = [c.inner_text().strip() for c in row.locator("td").all()]
             
