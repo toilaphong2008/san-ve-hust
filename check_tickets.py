@@ -10,7 +10,6 @@ CHAT_ID = os.environ["CHAT_ID"]
 DATA_FILE = "hust_seen_tickets.json"
 AUTH_FILE = "auth.json"
 
-# Ghi dữ liệu phiên đăng nhập từ GitHub Secret ra file tạm
 if "HUST_AUTH_JSON" in os.environ and os.environ["HUST_AUTH_JSON"].strip():
     with open(AUTH_FILE, "w", encoding="utf-8") as f:
         f.write(os.environ["HUST_AUTH_JSON"])
@@ -41,8 +40,6 @@ def save_seen(seen_set):
 def check_hust_tickets(playwright):
     events = []
     browser = playwright.chromium.launch(headless=True)
-    
-    # Nạp phiên đăng nhập Office 365 nếu có
     context_args = {
         "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
     }
@@ -56,7 +53,6 @@ def check_hust_tickets(playwright):
         page.goto(TARGET_URL, wait_until="networkidle", timeout=30000)
         page.wait_for_timeout(3000)
         
-        # Kiểm tra xem phiên đăng nhập còn sống hay bị văng ra màn hình yêu cầu login
         page_text = page.locator("body").inner_text()
         if "Cần đăng nhập Office 365" in page_text or "Đăng nhập Office 365" in page_text:
             print("[CẢNH BÁO] Phiên đăng nhập Office 365 đã hết hạn!")
@@ -64,29 +60,28 @@ def check_hust_tickets(playwright):
 
         rows = page.locator("table tbody tr").all()
         for row in rows:
-            text = row.inner_text().strip()
-            if not text or "Hiện chưa có sự kiện nào" in text:
+            cols = [c.inner_text().strip() for c in row.locator("td").all()]
+            
+            # Bỏ qua các dòng tiêu đề nhóm (chỉ có 1-2 cột) hoặc dòng thông báo trống
+            if len(cols) < 3:
                 continue
             
-            cols = [c.inner_text().strip() for c in row.locator("td").all()]
-            if len(cols) >= 3:
-                event_name = cols[0]
-                time_place = cols[1].replace("\n", " - ")
-                slots = cols[2].replace("\n", " ")
-                events.append({
-                    "id": f"{event_name}|{time_place}",
-                    "name": event_name,
-                    "time_place": time_place,
-                    "slots": slots
-                })
+            # Làm sạch tên sự kiện (bỏ số thứ tự 01, 02 và các nhãn trạng thái ở dòng dưới)
+            raw_name_lines = [line.strip() for line in cols[0].split("\n") if line.strip()]
+            if len(raw_name_lines) >= 2 and raw_name_lines[0].isdigit():
+                event_name = raw_name_lines[1]
             else:
-                clean_text = text.replace("\n", " | ")
-                events.append({
-                    "id": clean_text[:100],
-                    "name": clean_text,
-                    "time_place": "Xem chi tiết trên web",
-                    "slots": "Đang mở"
-                })
+                event_name = raw_name_lines[0] if raw_name_lines else "Sự kiện mới"
+
+            time_place = cols[1].replace("\n", " | ")
+            slots = cols[2].replace("\n", " - ")
+            
+            events.append({
+                "id": f"{event_name}|{time_place}",
+                "name": event_name,
+                "time_place": time_place,
+                "slots": slots
+            })
     except Exception as e:
         print(f"[Lỗi tải trang] {e}")
     finally:
